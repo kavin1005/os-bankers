@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Banker's Algorithm Simulator</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: linear-gradient(120deg, #89f7fe, #66a6ff);
+            text-align: center;
+        }
+
+        h2 {
+            color: #1e3a8a;
+        }
+
+        .section {
+            background: white;
+            padding: 20px;
+            margin: 20px auto;
+            width: 75%;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        table {
+            margin: 10px auto;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px;
+        }
+
+        th {
+            background: #6366f1;
+            color: white;
+        }
+
+        input {
+            width: 55px;
+            padding: 5px;
+            text-align: center;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            padding: 10px 18px;
+            margin: 10px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            color: white;
+        }
+
+        .btn-generate { background: #3b82f6; }
+        .btn-check { background: #10b981; }
+        .btn-reset { background: #ef4444; }
+
+        .btn-generate:hover { background: #2563eb; }
+        .btn-check:hover { background: #059669; }
+        .btn-reset:hover { background: #dc2626; }
+
+        .safe {
+            color: #10b981;
+            font-weight: bold;
+        }
+
+        .unsafe {
+            color: #ef4444;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>💻 Banker's Algorithm Simulator</h2>
+
+<div class="section">
+    <label>Processes:</label>
+    <input type="number" id="p" value="5">
+
+    <label>Resources:</label>
+    <input type="number" id="r" value="3"><br>
+
+    <button class="btn-generate" onclick="generateTables()">Generate</button>
+    <button class="btn-reset" onclick="resetAll()">Reset</button>
+</div>
+
+<div id="tables" class="section"></div>
+
+<div class="section">
+    <button class="btn-check" onclick="calculate()">Check Safe State</button>
+</div>
+
+<div id="output" class="section"></div>
+
+<script>
+
+function generateTables() {
+    let p = parseInt(document.getElementById('p').value);
+    let r = parseInt(document.getElementById('r').value);
+
+    let html = '';
+
+    function createTable(name) {
+        let table = `<h3>${name}</h3><table><tr>`;
+        for (let j = 0; j < r; j++) {
+            table += `<th>R${j}</th>`;
+        }
+        table += "</tr>";
+
+        for (let i = 0; i < p; i++) {
+            table += "<tr>";
+            for (let j = 0; j < r; j++) {
+                table += `<td><input type='number' id='${name}-${i}-${j}' value='0'></td>`;
+            }
+            table += "</tr>";
+        }
+
+        table += "</table>";
+        return table;
+    }
+
+    html += createTable("Allocation");
+    html += createTable("Max");
+
+    html += "<h3>Available</h3><table><tr>";
+    for (let j = 0; j < r; j++) {
+        html += `<td><input type='number' id='avail-${j}' value='0'></td>`;
+    }
+    html += "</tr></table>";
+
+    document.getElementById('tables').innerHTML = html;
+}
+
+function resetAll() {
+    document.getElementById('tables').innerHTML = "";
+    document.getElementById('output').innerHTML = "";
+}
+
+function calculate() {
+    let p = parseInt(document.getElementById('p').value);
+    let r = parseInt(document.getElementById('r').value);
+
+    let alloc = [], max = [], need = [], avail = [];
+
+    for (let i = 0; i < p; i++) {
+        alloc[i] = [];
+        max[i] = [];
+        need[i] = [];
+
+        for (let j = 0; j < r; j++) {
+            alloc[i][j] = parseInt(document.getElementById(`Allocation-${i}-${j}`).value) || 0;
+            max[i][j] = parseInt(document.getElementById(`Max-${i}-${j}`).value) || 0;
+            need[i][j] = max[i][j] - alloc[i][j];
+        }
+    }
+
+    for (let j = 0; j < r; j++) {
+        avail[j] = parseInt(document.getElementById(`avail-${j}`).value) || 0;
+    }
+
+    let work = [...avail];
+    let finish = new Array(p).fill(false);
+    let safeSeq = [];
+
+    let found;
+
+    do {
+        found = false;
+
+        for (let i = 0; i < p; i++) {
+            if (!finish[i]) {
+                let canRun = true;
+
+                for (let j = 0; j < r; j++) {
+                    if (need[i][j] > work[j]) {
+                        canRun = false;
+                        break;
+                    }
+                }
+
+                if (canRun) {
+                    for (let j = 0; j < r; j++) {
+                        work[j] += alloc[i][j];
+                    }
+
+                    safeSeq.push("P" + i);
+                    finish[i] = true;
+                    found = true;
+                }
+            }
+        }
+
+    } while (found);
+
+    let output = "<h3>Need Matrix</h3><table><tr><th>Process</th>";
+
+    for (let j = 0; j < r; j++) {
+        output += `<th>R${j}</th>`;
+    }
+    output += "</tr>";
+
+    for (let i = 0; i < p; i++) {
+        output += `<tr><td>P${i}</td>`;
+        for (let j = 0; j < r; j++) {
+            output += `<td>${need[i][j]}</td>`;
+        }
+        output += "</tr>";
+    }
+
+    output += "</table>";
+
+    if (safeSeq.length === p) {
+        output += `<p class="safe">✔ System is SAFE</p>`;
+        output += `<p>Sequence: ${safeSeq.join(" → ")}</p>`;
+    } else {
+        output += `<p class="unsafe">❌ System is NOT SAFE</p>`;
+    }
+
+    document.getElementById('output').innerHTML = output;
+}
+
+</script>
+
+</body>
+</html>
